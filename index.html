@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title></title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+        --accent1: #ff0055;
+        --accent2: #ffa600;
+        --accent3: #d000ff;
+    }
+
+    html, body {
+        height: 100%;
+        font-family: 'Segoe UI', 'Montserrat', sans-serif;
+        background: #050510;
+        color: #fff;
+        overflow: hidden;
+    }
+
+    /* Фоновое фото */
+    .bg-photo {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        background: url('photo.jpg') center/cover no-repeat;
+        filter: brightness(.45) saturate(1.1);
+        transform: scale(1.05);
+        transition: filter 1.2s ease, transform 1.2s ease;
+    }
+
+    body.started .bg-photo {
+        filter: brightness(.55) saturate(1.2);
+        transform: scale(1);
+    }
+
+    #bg-canvas {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        background: transparent;
+        pointer-events: none;
+    }
+
+    .blob {
+        position: fixed;
+        border-radius: 50%;
+        filter: blur(90px);
+        opacity: .35;
+        z-index: 1;
+        animation: float 18s ease-in-out infinite;
+        pointer-events: none;
+    }
+    .blob.b1 { width: 400px; height: 400px; background: var(--accent1); top: -100px; left: -100px; }
+    .blob.b2 { width: 350px; height: 350px; background: var(--accent3); bottom: -120px; right: -80px; animation-delay: -6s; }
+    .blob.b3 { width: 300px; height: 300px; background: var(--accent2); top: 50%; left: 60%; animation-delay: -12s; }
+
+    @keyframes float {
+        0%, 100% { transform: translate(0, 0) scale(1); }
+        33% { transform: translate(60px, -40px) scale(1.15); }
+        66% { transform: translate(-50px, 50px) scale(0.9); }
+    }
+
+    /* Оверлей «Кликни по экрану» */
+    .start-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 24px;
+        cursor: pointer;
+        background: rgba(5, 5, 16, .55);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        transition: opacity .8s ease, visibility .8s ease;
+    }
+
+    .start-overlay.hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    .start-title {
+        font-size: clamp(1.6rem, 4vw, 2.8rem);
+        font-weight: 800;
+        letter-spacing: .08em;
+        text-align: center;
+        background: linear-gradient(90deg, var(--accent1), var(--accent2), var(--accent3));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        animation: pulse 2s ease-in-out infinite;
+        padding: 0 20px;
+    }
+
+    .start-sub {
+        font-size: clamp(.8rem, 1.6vw, 1rem);
+        letter-spacing: .25em;
+        text-transform: uppercase;
+        color: rgba(255,255,255,.6);
+        animation: blink 2.4s ease-in-out infinite;
+    }
+
+    .start-icon {
+        width: 64px;
+        height: 64px;
+        border-radius: 50%;
+        border: 2px solid rgba(255,255,255,.5);
+        display: grid;
+        place-items: center;
+        font-size: 1.6rem;
+        color: #fff;
+        animation: pulse 2s ease-in-out infinite;
+        box-shadow: 0 0 30px rgba(255, 0, 85, .4);
+    }
+
+    @keyframes pulse {
+        0%, 100% { transform: scale(1); opacity: .9; }
+        50%      { transform: scale(1.08); opacity: 1; }
+    }
+
+    @keyframes blink {
+        0%, 100% { opacity: .4; }
+        50%      { opacity: 1; }
+    }
+
+    /* Основной layout */
+    .app {
+        position: relative;
+        z-index: 2;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 16px 20px 24px;
+        gap: 14px;
+        opacity: 0;
+        transition: opacity 1s ease .3s;
+    }
+
+    body.started .app { opacity: 1; }
+
+    .title {
+        font-size: 1.1rem;
+        letter-spacing: .25em;
+        text-transform: uppercase;
+        color: #fff8;
+        font-weight: 600;
+        text-align: center;
+        white-space: nowrap;
+    }
+    .title span {
+        background: linear-gradient(90deg, var(--accent1), var(--accent2), var(--accent3));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+    }
+
+.lyrics-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 1000px;
+    flex: 1;
+    border-radius: 28px;
+    background: rgba(10, 10, 25, .18);
+    backdrop-filter: blur(8px) saturate(1.1);
+    -webkit-backdrop-filter: blur(14px) saturate(1.1);
+    border: 1px solid rgba(255, 255, 255, .06);
+    box-shadow: 0 25px 80px rgba(0,0,0,.35);
+    overflow: hidden;
+}
+
+    .lyrics-scroll {
+        position: absolute;
+        inset: 0;
+        overflow-y: auto;
+        padding: 45vh 30px;
+        scroll-behavior: smooth;
+        scrollbar-width: none;
+        mask-image: linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%);
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 20%, black 80%, transparent 100%);
+    }
+    .lyrics-scroll::-webkit-scrollbar { display: none; }
+
+    .line {
+        text-align: center;
+        font-size: clamp(1.1rem, 2.6vw, 1.9rem);
+        font-weight: 700;
+        line-height: 1.6;
+        margin: 12px 0;
+        color: rgba(255, 255, 255, .2);
+        transition: color .4s ease, transform .4s ease;
+        will-change: transform;
+        padding: 6px 0;
+        letter-spacing: .01em;
+    }
+
+    .line.past { color: rgba(255, 255, 255, .28); }
+
+    .line.active {
+        color: rgba(255, 255, 255, .55);
+        transform: scale(1.03);
+    }
+
+    .word {
+        display: inline-block;
+        position: relative;
+        margin: 0 3px;
+        padding: 0 3px;
+        color: rgba(255, 255, 255, .28);
+        transition: color .25s ease;
+        white-space: pre;
+    }
+
+    .word .fill {
+        position: absolute;
+        inset: 0;
+        padding: 0 3px;
+        margin: 0 -3px;
+        background: linear-gradient(90deg,
+            var(--accent1) 0%,
+            var(--accent2) 50%,
+            var(--accent3) 100%);
+        background-size: 300% 100%;
+        background-position: 100% 0;
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        -webkit-text-fill-color: transparent;
+        transition: background-position .12s linear;
+        pointer-events: none;
+        white-space: pre;
+    }
+
+    .word.singing .fill {
+        filter: drop-shadow(0 0 10px rgba(255, 60, 120, .75));
+    }
+
+    .word.done .fill {
+        background-position: 0 0;
+    }
+
+    .word.done { color: rgba(255, 255, 255, .85); }
+    .word.singing { color: rgba(255, 255, 255, .45); }
+
+    @media (max-width: 600px) {
+        .title { font-size: .8rem; letter-spacing: .15em; }
+        .lyrics-scroll { padding: 42vh 14px; }
+        .line { font-size: 1.05rem; }
+    }
+</style>
+</head>
+<body>
+
+<div class="bg-photo"></div>
+<canvas id="bg-canvas"></canvas>
+<div class="blob b1"></div>
+<div class="blob b2"></div>
+<div class="blob b3"></div>
+
+<div class="start-overlay" id="startOverlay">
+    <div class="start-icon">▶</div>
+    <div class="start-title">Кликни по экрану</div>
+</div>
+
+<div class="app">
+    <div class="title">А ты будешь моей <span>женой</span> ? </div>
+    <div class="lyrics-wrapper">
+        <div class="lyrics-scroll" id="lyricsScroll"></div>
+    </div>
+</div>
+
+<audio id="audio" preload="auto" src="song.mp3"></audio>
+
+<script>
+const START_AT = 40.7;
+const END_AT   = 115;
+const OFFSET   = 0;
+
+const LYRICS = [
+    { time: [40.7, 43],  text: "А ты будешь моей женой," },
+    { time: [43, 45.5],  text: "Чертовски охуительной" },
+    { time: [45.5, 48],  text: "Моей водой, моей войной," },
+    { time: [48, 50.3],  text: "Рабыней или госпожой" },
+    { time: [50.3, 53],  text: "Нам предначертано судьбой" },
+    { time: [53, 55.5],  text: "Быть с тобой мужем и женой" },
+    { time: [55.5, 58],  text: "Вскрой мою грудь своей рукой," },
+    { time: [58, 62],    text: "Устрой дестрой, устрой дестрой." },
+
+    { time: [72.5, 75],  text: "Она так обожает панк," },
+    { time: [75, 77.4],  text: "Строптива, как дикий мустанг" },
+    { time: [78, 80],    text: "Набью бухой с её лицом" },
+    { time: [80, 82.2],  text: "Куда-нибудь себе партак" },
+    { time: [82.4, 85.2],text: "Она так любит ревновать," },
+    { time: [85.2, 87.2],text: "Пиздец как любит ревновать" },
+    { time: [87.2, 90],  text: "А в моей жизни только две" },
+    { time: [90, 92],    text: "Женщины — это ты и мать" },
+
+    { time: [92, 93.5],  text: "А ты, а ты.." },
+
+    { time: [93.5, 96],  text: "А ты будешь моей женой," },
+    { time: [96, 99],    text: "Чертовски охуительной" },
+    { time: [99, 101],   text: "Моей водой, моей войной," },
+    { time: [101, 104],  text: "Рабыней или госпожой" },
+    { time: [104, 106.4],text: "Нам предначертано судьбой" },
+    { time: [106.4, 109],text: "Быть с тобой мужем и женой" },
+    { time: [109, 112],  text: "Вскрой мою грудь своей рукой," },
+    { time: [112, 114],  text: "Устрой дестрой, устрой дестрой." }
+];
+
+const audio     = document.getElementById('audio');
+const scrollBox = document.getElementById('lyricsScroll');
+const overlay   = document.getElementById('startOverlay');
+
+let linesData = [];
+let lastActiveLine = -1;
+
+function buildLyrics() {
+    scrollBox.innerHTML = '';
+    linesData = [];
+
+    LYRICS.forEach((line, i) => {
+        const lineEl = document.createElement('div');
+        lineEl.className = 'line';
+        lineEl.dataset.index = i;
+
+        const words = [];
+        const tokens = line.text.split(' ');
+        const [t0, t1] = line.time;
+        const step = (t1 - t0) / tokens.length;
+
+        tokens.forEach((word, wi) => {
+            const wordEl = document.createElement('span');
+            wordEl.className = 'word';
+            wordEl.innerHTML = `<span class="fill">${word}</span><span class="base">${word}</span>`;
+            lineEl.appendChild(wordEl);
+            if (wi < tokens.length - 1) lineEl.appendChild(document.createTextNode(' '));
+            words.push({
+                el: wordEl,
+                fillEl: wordEl.querySelector('.fill'),
+                start: t0 + step * wi,
+                end:   t0 + step * (wi + 1)
+            });
+        });
+
+        scrollBox.appendChild(lineEl);
+        linesData.push({
+            el: lineEl,
+            words,
+            start: t0,
+            end:   t1
+        });
+    });
+}
+
+function updateKaraoke(t) {
+    if (!audio.duration || audio.readyState < 1) return;
+
+    const songT = t + OFFSET;
+    let activeLine = -1;
+
+    linesData.forEach((line, li) => {
+        const isLineActive = songT >= line.start && songT < line.end;
+        const isPast       = songT >= line.end;
+
+        line.el.classList.toggle('active', isLineActive);
+        line.el.classList.toggle('past', isPast);
+
+        if (isLineActive) activeLine = li;
+
+        line.words.forEach(w => {
+            let p = 0;
+            if (songT >= w.end) p = 1;
+            else if (songT > w.start) p = (songT - w.start) / (w.end - w.start);
+
+            const posX = 100 - p * 100;
+            w.fillEl.style.backgroundPosition = `${posX}% 0`;
+
+            w.el.classList.toggle('done', p >= 1);
+            w.el.classList.toggle('singing', p > 0 && p < 1);
+        });
+    });
+
+    if (activeLine !== -1 && activeLine !== lastActiveLine) {
+        const el = linesData[activeLine].el;
+        const boxRect = scrollBox.getBoundingClientRect();
+        const elRect  = el.getBoundingClientRect();
+        const offset  = elRect.top - boxRect.top - boxRect.height / 2 + elRect.height / 2;
+        scrollBox.scrollBy({ top: offset, behavior: 'smooth' });
+        lastActiveLine = activeLine;
+    }
+}
+
+function seekToStart() {
+    try { audio.currentTime = START_AT; } catch (e) {}
+}
+
+audio.addEventListener('loadedmetadata', seekToStart);
+
+let looping = false;
+
+function loopBack() {
+    seekToStart();
+    lastActiveLine = -1;
+    audio.play().catch(() => {});
+}
+
+audio.addEventListener('ended', loopBack);
+
+audio.addEventListener('timeupdate', () => {
+    if (audio.currentTime >= END_AT && !looping) {
+        looping = true;
+        loopBack();
+        setTimeout(() => { looping = false; }, 800);
+    }
+    updateKaraoke(audio.currentTime);
+});
+
+audio.addEventListener('seeked', () => {
+    lastActiveLine = -1;
+    updateKaraoke(audio.currentTime);
+});
+
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let W, H, particles = [];
+
+function resize() {
+    W = canvas.width  = innerWidth;
+    H = canvas.height = innerHeight;
+}
+addEventListener('resize', resize);
+resize();
+
+function initParticles() {
+    particles = [];
+    const count = Math.min(90, Math.floor(W * H / 18000));
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            r: Math.random() * 2 + 0.5,
+            vx: (Math.random() - .5) * .3,
+            vy: (Math.random() - .5) * .3,
+            hue: Math.random() * 60 + 300
+        });
+    }
+}
+initParticles();
+
+function drawParticles() {
+    ctx.clearRect(0, 0, W, H);
+    particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 0) p.x = W;
+        if (p.x > W) p.x = 0;
+        if (p.y < 0) p.y = H;
+        if (p.y > H) p.y = 0;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${p.hue}, 100%, 65%, .55)`;
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = `hsla(${p.hue}, 100%, 65%, .9)`;
+        ctx.fill();
+    });
+    requestAnimationFrame(drawParticles);
+}
+drawParticles();
+
+buildLyrics();
+
+function startExperience() {
+    if (document.body.classList.contains('started')) return;
+    document.body.classList.add('started');
+    overlay.classList.add('hidden');
+
+    seekToStart();
+    audio.play().catch(() => {
+        setTimeout(() => audio.play().catch(() => {}), 300);
+    });
+}
+
+overlay.addEventListener('click', startExperience);
+document.addEventListener('keydown', (e) => {
+    if (!document.body.classList.contains('started')) startExperience();
+});
+document.addEventListener('touchstart', (e) => {
+    if (!document.body.classList.contains('started')) startExperience();
+}, { passive: true });
+</script>
+</body>
+</html>
